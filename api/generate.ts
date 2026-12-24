@@ -35,6 +35,8 @@ export default async function handler(req: any, res: any) {
           Authorization: `Bearer ${apiToken}`,
         },
         body: JSON.stringify({
+          model: MODEL,
+          max_tokens: 4096,
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
             { role: 'user', content: prompt },
