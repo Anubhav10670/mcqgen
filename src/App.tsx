@@ -59,6 +59,7 @@ function App() {
       }
 
       const modelText =
+        (providerJson && providerJson.result?.response) ||
         (providerJson && providerJson.choices?.[0]?.message?.content) ||
         (providerJson && providerJson.choices?.[0]?.text) ||
         providerJson?.output ||
