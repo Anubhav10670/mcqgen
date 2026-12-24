@@ -1,8 +1,4 @@
-const MODELS = [
-  'openrouter/free',
-  'google/gemma-3-27b-it:free',
-  'meta-llama/llama-3.3-70b-instruct:free',
-];
+const MODEL = '@cf/ibm-granite/granite-4.0-h-micro';
 
 const SYSTEM_PROMPT =
   'You are a strict JSON generator. Return ONLY a valid JSON array of question objects. Do not include markdown code fences, backticks, commentary, or any extra text.';
@@ -15,10 +11,16 @@ export default async (req: Request) => {
     });
   }
 
-  const apiKey = process.env.OPENROUTER_API_KEY;
-  if (!apiKey) {
+  const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+
+  if (!apiToken || !accountId) {
     return new Response(
-      JSON.stringify({ error: { message: 'OPENROUTER_API_KEY is not configured on the server.' } }),
+      JSON.stringify({
+        error: {
+          message: 'CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be configured on the server.',
+        },
+      }),
       {
         status: 500,
         headers: { 'Content-Type': 'application/json' },
@@ -38,44 +40,26 @@ export default async (req: Request) => {
       );
     }
 
-    let lastStatus = 500;
-    let lastBody = JSON.stringify({ error: { message: 'No models available.' } });
-
-    for (const model of MODELS) {
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const response = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${MODEL}`,
+      {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: `Bearer ${apiToken}`,
         },
         body: JSON.stringify({
-          model,
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
             { role: 'user', content: prompt },
           ],
-          temperature: 0.4,
         }),
-      });
+      },
+    );
 
-      const textBody = await response.text();
-      if (response.ok) {
-        return new Response(textBody, {
-          status: response.status,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
-
-      lastStatus = response.status;
-      lastBody = textBody;
-
-      if (![404, 429, 502, 503].includes(response.status)) {
-        break;
-      }
-    }
-
-    return new Response(lastBody, {
-      status: lastStatus,
+    const textBody = await response.text();
+    return new Response(textBody, {
+      status: response.status,
       headers: { 'Content-Type': 'application/json' },
     });
   } catch (err: unknown) {
