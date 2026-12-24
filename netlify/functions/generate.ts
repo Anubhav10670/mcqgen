@@ -49,6 +49,7 @@ export default async (req: Request) => {
           Authorization: `Bearer ${apiToken}`,
         },
         body: JSON.stringify({
+          max_tokens: 4096,
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
             { role: 'user', content: prompt },
