@@ -1,3 +1,10 @@
+const MODELS = [
+  'z-ai/glm-5.3:free',
+  'google/gemma-3-27b-it:free',
+  'meta-llama/llama-3.3-70b-instruct:free',
+  'openrouter/free',
+];
+
 export default async (req: Request) => {
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: { message: 'Method not allowed' } }), {
@@ -29,24 +36,42 @@ export default async (req: Request) => {
       );
     }
 
-    const providerPayload = {
-      model: 'z-ai/glm-5.3:free',
-      messages: [{ role: 'user', content: prompt }],
-      temperature: 0.7,
-    };
+    let lastStatus = 500;
+    let lastBody = JSON.stringify({ error: { message: 'No models available.' } });
 
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify(providerPayload),
-    });
+    for (const model of MODELS) {
+      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.7,
+        }),
+      });
 
-    const textBody = await response.text();
-    return new Response(textBody, {
-      status: response.status,
+      const textBody = await response.text();
+      if (response.ok) {
+        return new Response(textBody, {
+          status: response.status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      lastStatus = response.status;
+      lastBody = textBody;
+
+      // Only fall back to the next model on rate-limit (429) or provider unavailable (404/502/503)
+      if (![404, 429, 502, 503].includes(response.status)) {
+        break;
+      }
+    }
+
+    return new Response(lastBody, {
+      status: lastStatus,
       headers: { 'Content-Type': 'application/json' },
     });
   } catch (err: unknown) {
