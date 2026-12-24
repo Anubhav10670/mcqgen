@@ -1,27 +1,36 @@
 import React, { useState } from 'react';
-import { Send, Loader } from 'lucide-react';
+import { Send, Loader, FileText, Upload } from 'lucide-react';
 
 interface InputFormProps {
   onSubmit: (text: string, numQuestions: number) => void;
   loading: boolean;
 }
 
+const PRESET_COUNTS = [5, 10, 15, 20, 30];
+
 function InputForm({ onSubmit, loading }: InputFormProps) {
   const [text, setText] = useState('');
   const [numQuestions, setNumQuestions] = useState<string>('10');
+  const [fileName, setFileName] = useState<string | null>(null);
+
+  const parsedCount = parseInt(numQuestions, 10);
+  const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const n = parseInt(numQuestions);
-    if (text.trim() && !isNaN(n) && n >= 10 && n <= 30) {
+    const n = Math.min(30, Math.max(1, isNaN(parsedCount) ? 10 : parsedCount));
+    if (text.trim()) {
+      setNumQuestions(String(n));
       onSubmit(text.trim(), n);
     }
   };
 
   const handlePDFUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file && file.type === 'application/pdf') {
+    if (!file) return;
+    if (file.type === 'application/pdf') {
       try {
+        setFileName(file.name);
         const fr = new FileReader();
         fr.readAsDataURL(file);
         fr.onload = async () => {
@@ -31,13 +40,14 @@ function InputForm({ onSubmit, loading }: InputFormProps) {
             for (let i = 1; i <= pdf.numPages; i++) {
               const page = await pdf.getPage(i);
               const txt = await page.getTextContent();
-              const pageText = txt.items.map((s: any) => s.str).join('');
+              const pageText = txt.items.map((s: any) => s.str).join(' ');
               fullText += `Page ${i}:\n${pageText}\n\n`;
             }
-            setText(fullText);
+            setText(fullText.trim());
           }
         };
       } catch (err) {
+        setFileName(null);
         alert('Failed to extract text from PDF. Please try again.');
         console.error(err);
       }
@@ -48,84 +58,128 @@ function InputForm({ onSubmit, loading }: InputFormProps) {
 
   const handleNumChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
-    // Allow free typing — only digits or empty string
     if (value === '' || /^\d+$/.test(value)) {
       setNumQuestions(value);
     }
   };
 
   const handleNumBlur = () => {
-    const n = parseInt(numQuestions);
-    if (isNaN(n) || n < 10) {
-      setNumQuestions('10');
+    const n = parseInt(numQuestions, 10);
+    if (isNaN(n) || n < 1) {
+      setNumQuestions('1');
     } else if (n > 30) {
       setNumQuestions('30');
     }
-    // valid range: leave as-is
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-md p-6 max-w-md mx-auto">
-      <h2 className="text-lg font-semibold text-gray-900 mb-4">Generate MCQ Test</h2>
-      <form onSubmit={handleSubmit}>
-        <div className="mb-4">
-          <label htmlFor="text" className="block text-sm font-medium text-gray-700 mb-2">
-            Enter your text
-          </label>
+    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-8 max-w-2xl mx-auto">
+      <div className="mb-6">
+        <h2 className="text-xl font-semibold text-gray-900">Generate MCQ Test</h2>
+        <p className="text-sm text-gray-500 mt-1">
+          Paste your study material or upload a PDF, choose the question count, and start practicing.
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <label htmlFor="text" className="block text-sm font-medium text-gray-700">
+              Study material
+            </label>
+            <span className="text-xs text-gray-400">
+              {wordCount} {wordCount === 1 ? 'word' : 'words'}
+            </span>
+          </div>
           <textarea
             id="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            className="w-full h-40 px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-pink-300 focus:border-pink-300 bg-gray-50"
-            placeholder="Paste your text here..."
+            className="w-full h-48 px-3.5 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-pink-300 focus:border-pink-400 bg-gray-50 text-gray-900 text-sm resize-y outline-none transition"
+            placeholder="Paste notes, textbook excerpts, or article text here..."
             required
           />
         </div>
 
-        {/* PDF Upload Section */}
-        <div className="mb-4">
+        <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Or upload a PDF
           </label>
-          <div className="flex items-center gap-3">
+          <label className="flex items-center justify-between gap-3 px-4 py-3 border border-dashed border-gray-300 rounded-xl bg-gray-50 hover:bg-pink-50/40 hover:border-pink-300 cursor-pointer transition">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="p-2 rounded-lg bg-pink-100 text-pink-600 shrink-0">
+                {fileName ? <FileText className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
+              </div>
+              <span className="text-sm text-gray-600 truncate">
+                {fileName ?? 'Choose a PDF file to extract text'}
+              </span>
+            </div>
+            <span className="text-xs font-medium text-pink-600 shrink-0">Browse</span>
             <input
               type="file"
               accept="application/pdf"
               onChange={handlePDFUpload}
-              className="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-pink-500 file:text-white hover:file:bg-pink-600"
+              className="hidden"
             />
-          </div>
+          </label>
         </div>
 
-        {/* Number of Questions */}
-        <div className="mb-6">
+        <div>
           <label htmlFor="numQuestions" className="block text-sm font-medium text-gray-700 mb-2">
-            Number of questions (10–30)
+            Number of questions (1–30)
           </label>
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            {PRESET_COUNTS.map((count) => {
+              const active = parsedCount === count;
+              return (
+                <button
+                  key={count}
+                  type="button"
+                  onClick={() => setNumQuestions(String(count))}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition ${
+                    active
+                      ? 'bg-pink-500 text-white border-pink-500'
+                      : 'bg-white text-gray-700 border-gray-200 hover:border-pink-300 hover:text-pink-600'
+                  }`}
+                >
+                  {count}
+                </button>
+              );
+            })}
+            <input
+              type="number"
+              id="numQuestions"
+              value={numQuestions}
+              onChange={handleNumChange}
+              onBlur={handleNumBlur}
+              className="w-20 px-3 py-1.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-pink-300 focus:border-pink-400 bg-gray-50 text-sm text-center outline-none"
+              min={1}
+              max={30}
+              step={1}
+              placeholder="10"
+              required
+            />
+          </div>
           <input
-            type="number"
-            id="numQuestions"
-            value={numQuestions}
-            onChange={handleNumChange}
-            onBlur={handleNumBlur}
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-pink-300 focus:border-pink-300 bg-gray-50"
-            min={10}
+            type="range"
+            min={1}
             max={30}
-            step={1}
-            placeholder="10"
-            required
+            value={isNaN(parsedCount) ? 10 : Math.min(30, Math.max(1, parsedCount))}
+            onChange={(e) => setNumQuestions(e.target.value)}
+            className="w-full accent-pink-500 cursor-pointer"
+            aria-label="Number of questions slider"
           />
         </div>
 
         <button
           type="submit"
-          disabled={loading}
-          className="w-full bg-pink-500 text-white py-2 px-4 rounded-lg hover:bg-pink-600 focus:ring-4 focus:ring-pink-200 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          disabled={loading || !text.trim()}
+          className="w-full bg-pink-500 text-white py-3 px-4 rounded-xl font-medium hover:bg-pink-600 focus:ring-4 focus:ring-pink-200 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed transition"
         >
           {loading ? (
             <>
               <Loader className="h-5 w-5 animate-spin" />
-              Generating questions...
+              Generating {parsedCount || 10} questions...
             </>
           ) : (
             <>
