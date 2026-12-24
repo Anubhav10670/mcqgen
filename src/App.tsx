@@ -64,10 +64,18 @@ function App() {
         providerJson?.output ||
         (typeof providerJson === 'string' ? providerJson : JSON.stringify(providerJson));
 
-      // Attempt to parse the model's returned text as JSON (because we requested JSON)
+      // Attempt to parse the model's returned text as JSON (strip accidental code fences)
       let generatedQuestions: any;
       try {
-        generatedQuestions = typeof modelText === 'string' ? JSON.parse(modelText) : modelText;
+        const cleanedText =
+          typeof modelText === 'string'
+            ? modelText
+                .trim()
+                .replace(/^```(?:json)?\s*/i, '')
+                .replace(/\s*```$/, '')
+                .trim()
+            : modelText;
+        generatedQuestions = typeof cleanedText === 'string' ? JSON.parse(cleanedText) : cleanedText;
       } catch (err) {
         // If parsing fails, provide a helpful error showing the raw content
         throw new Error('AI returned invalid JSON. Response content: ' + String(modelText).slice(0, 2000));
