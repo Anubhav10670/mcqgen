@@ -1,9 +1,4 @@
-const MODELS = [
-  'z-ai/glm-5.3:free',
-  'google/gemma-3-27b-it:free',
-  'meta-llama/llama-3.3-70b-instruct:free',
-  'openrouter/free',
-];
+const MODELS = ['z-ai/glm-5.3:free', 'openrouter/free'];
 
 export default async (req: Request) => {
   if (req.method !== 'POST') {
@@ -46,6 +41,7 @@ export default async (req: Request) => {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey}`,
         },
+        signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
           model,
           messages: [{ role: 'user', content: prompt }],
@@ -64,7 +60,6 @@ export default async (req: Request) => {
       lastStatus = response.status;
       lastBody = textBody;
 
-      // Only fall back to the next model on rate-limit (429) or provider unavailable (404/502/503)
       if (![404, 429, 502, 503].includes(response.status)) {
         break;
       }
@@ -77,7 +72,7 @@ export default async (req: Request) => {
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Internal server error';
     return new Response(JSON.stringify({ error: { message } }), {
-      status: 500,
+      status: 504,
       headers: { 'Content-Type': 'application/json' },
     });
   }
