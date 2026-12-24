@@ -17,9 +17,6 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  
-  const OPENROUTER_API_KEY = '';
-
   const generateQuestions = async (text: string, numQuestions: number) => {
     setLoading(true);
     setError(null);
@@ -32,54 +29,35 @@ function App() {
     abortRef.current = controller;
 
     try {
-      if (!OPENROUTER_API_KEY) {
-        throw new Error(
-          'No API key provided.',
-        );
-      }
-
-      const providerPayload = {
-        model: 'google/gemma-3-27b-it:free',
-        messages: [{ role: 'user', content: prompt }],
-        temperature: 0.7,
-       
-      };
-
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      const response = await fetch('/.netlify/functions/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${OPENROUTER_API_KEY}`,
         },
         signal: controller.signal,
-        body: JSON.stringify(providerPayload),
+        body: JSON.stringify({ prompt }),
       });
 
-      
       const textBody = await response.text();
 
       if (!response.ok) {
-       
         let msg = textBody;
         try {
           const parsedErr = JSON.parse(textBody);
           msg = parsedErr?.error?.message ?? parsedErr?.message ?? JSON.stringify(parsedErr);
         } catch {
-        
+          // keep raw textBody
         }
         throw new Error(`Provider error (${response.status}): ${msg}`);
       }
 
-      
       let providerJson: any;
       try {
         providerJson = JSON.parse(textBody);
       } catch {
-       
         providerJson = textBody;
       }
 
-      
       const modelText =
         (providerJson && providerJson.choices?.[0]?.message?.content) ||
         (providerJson && providerJson.choices?.[0]?.text) ||
